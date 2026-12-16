@@ -130,21 +130,33 @@ jobs:
           tar --zstd -xf .snap/*.tar.zst
           rm -rf .snap
 
-      - name: Cache immutable math 2.2.1
+      - name: Cache immutable math 2.2.1 and static references
         id: math-cache
         uses: actions/cache@v4
         with:
-          path: build/math
-          key: exp02-${{ env.MATH_TAG }}-v1
+          path: |
+            build/math
+            assets/owner-final/v2-vector
+            assets/owner-final/clef
+            assets/owner-final/chests
+            qa/review-2026-12-16
+            reference
+            reference-002
+            WORKFLOW
+          key: exp02-${{ env.MATH_TAG }}-refs-v2
 
-      - name: Restore immutable math 2.2.1 from release if needed
+      - name: Restore immutable math 2.2.1 and static references from release if needed
         if: steps.math-cache.outputs.cache-hit != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ ! -f build/math/index.json ]; then
+          if [ ! -f build/math/index.json ] || [ ! -d reference-002/original-client ]; then
             mkdir -p build/math .mathdl
             gh release download "${{ env.MATH_TAG }}" --repo "${{ github.repository }}" --dir .mathdl
+            if [ -f .mathdl/ci-static-refs.tar.zst ]; then
+              tar --zstd -xf .mathdl/ci-static-refs.tar.zst
+              rm -f .mathdl/ci-static-refs.tar.zst
+            fi
             if [ -f .mathdl/math-meta.tar.zst ]; then
               tar --zstd -xf .mathdl/math-meta.tar.zst -C build/math
               rm -f .mathdl/math-meta.tar.zst
