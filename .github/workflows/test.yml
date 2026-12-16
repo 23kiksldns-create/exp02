@@ -19,6 +19,7 @@ permissions:
 
 env:
   PW_VERSION: '1.52.0'
+  MATH_TAG: 'math-2.2.1'
 
 jobs:
   plan:
@@ -129,6 +130,30 @@ jobs:
           tar --zstd -xf .snap/*.tar.zst
           rm -rf .snap
 
+      - name: Cache immutable math 2.2.1
+        id: math-cache
+        uses: actions/cache@v4
+        with:
+          path: build/math
+          key: exp02-${{ env.MATH_TAG }}-v1
+
+      - name: Restore immutable math 2.2.1 from release if needed
+        if: steps.math-cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ ! -f build/math/index.json ]; then
+            mkdir -p build/math .mathdl
+            gh release download "${{ env.MATH_TAG }}" --repo "${{ github.repository }}" --dir .mathdl
+            if [ -f .mathdl/math-meta.tar.zst ]; then
+              tar --zstd -xf .mathdl/math-meta.tar.zst -C build/math
+              rm -f .mathdl/math-meta.tar.zst
+            fi
+            mv .mathdl/* build/math/ 2>/dev/null || true
+            rm -rf .mathdl
+            ls -lh build/math/
+          fi
+
       - name: Setup Node 22
         uses: actions/setup-node@v4
         with:
@@ -159,6 +184,7 @@ jobs:
           key: ${{ runner.os }}-playwright-${{ env.PW_VERSION }}-v1
 
       - name: Install Playwright & browsers (chromium, webkit)
+        if: matrix.task != 'build-media' && matrix.task != 'audio-check' && matrix.task != 'unit-and-rgs'
         run: |
           mkdir -p .ci-pw
           if [ ! -d ".ci-pw/node_modules/playwright" ]; then
