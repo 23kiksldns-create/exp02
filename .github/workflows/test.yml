@@ -81,6 +81,10 @@ jobs:
 
           tasks = normalize(plan.get("tasks", []))
           post_tasks = normalize(plan.get("post_tasks", []))
+          macos_count = sum(1 for t in (tasks + post_tasks) if "macos" in t["runner"])
+          if macos_count > 1:
+              print(f"ERROR: §13 fair-share allows at most 1 macos-latest task per run (got {macos_count})", file=sys.stderr)
+              sys.exit(1)
           commit = snapshot[5:] if snapshot.startswith("snap-") else snapshot
           snap_meta = Path("qa/ci/SNAPSHOT.json")
           if snap_meta.is_file():
@@ -108,6 +112,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
     steps:
       - name: Ensure zstd & ffmpeg
@@ -196,7 +201,7 @@ jobs:
           key: ${{ runner.os }}-playwright-${{ env.PW_VERSION }}-v2
 
       - name: Install Playwright & browsers (chromium, webkit)
-        if: matrix.task != 'build-media' && matrix.task != 'audio-check' && matrix.task != 'unit-and-rgs'
+        if: matrix.task != 'build-media' && matrix.task != 'audio-check' && matrix.task != 'unit-and-rgs' && matrix.task != 'package-release'
         run: |
           mkdir -p .ci-pw
           if [ ! -d ".ci-pw/node_modules/playwright" ]; then
@@ -236,6 +241,7 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix: ${{ fromJson(needs.plan.outputs.post_matrix) }}
     steps:
       - name: Ensure zstd
