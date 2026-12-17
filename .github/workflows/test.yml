@@ -229,6 +229,28 @@ jobs:
           CI_RUN_ID: ${{ github.run_id }}
         run: bash qa/ci/run.sh "${{ matrix.task }}"
 
+      - name: Prepare §17f proof artifact
+        id: av_proof
+        if: success()
+        run: |
+          for f in "ci-results/${{ matrix.task }}/INDEPENDENT.json" "ci-results/${{ matrix.task }}/ADMISSION.json"; do
+            if [ -f "$f" ]; then
+              digest="$(sha256sum "$f" | awk '{print $1}')"
+              echo "file=$f" >> "$GITHUB_OUTPUT"
+              echo "digest=$digest" >> "$GITHUB_OUTPUT"
+              echo "[ci] §17f proof ready: $f -> av-$digest"
+              break
+            fi
+          done
+
+      - name: Upload §17f proof artifact (av-<sha256>)
+        if: success() && steps.av_proof.outputs.digest != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: av-${{ steps.av_proof.outputs.digest }}
+          path: ${{ steps.av_proof.outputs.file }}
+          retention-days: 7
+
       - name: Upload ci-results (${{ matrix.task }})
         if: always()
         uses: actions/upload-artifact@v4
@@ -264,6 +286,41 @@ jobs:
           tar --zstd -xf .snap/*.tar.zst
           rm -rf .snap
 
+      - name: Cache immutable math 2.2.1 and static references
+        id: math-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/math
+            assets/owner-final/v2-vector
+            assets/owner-final/clef
+            assets/owner-final/chests
+            qa/review-2026-12-16
+            reference
+            reference-002
+            WORKFLOW
+          key: exp02-${{ env.MATH_TAG }}-refs-v2
+
+      - name: Restore immutable math 2.2.1 and static references from release if needed
+        if: steps.math-cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ ! -f build/math/index.json ]; then
+            mkdir -p build/math .mathdl
+            gh release download "${{ env.MATH_TAG }}" --repo "${{ github.repository }}" --dir .mathdl
+            if [ -f .mathdl/ci-static-refs.tar.zst ]; then
+              tar --zstd -xf .mathdl/ci-static-refs.tar.zst
+              rm -f .mathdl/ci-static-refs.tar.zst
+            fi
+            if [ -f .mathdl/math-meta.tar.zst ]; then
+              tar --zstd -xf .mathdl/math-meta.tar.zst -C build/math
+              rm -f .mathdl/math-meta.tar.zst
+            fi
+            mv .mathdl/* build/math/ 2>/dev/null || true
+            rm -rf .mathdl
+          fi
+
       - name: Download parallel task artifacts
         uses: actions/download-artifact@v4
         with:
@@ -281,11 +338,41 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Cache Python pip
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-exp02-v1
+
       - name: Install Python deps
         run: python3 -m pip install --quiet zstandard pillow numpy scipy
 
+      - name: Cache Playwright package & browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            .ci-pw
+            ~/.cache/ms-playwright
+            ~/Library/Caches/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ env.PW_VERSION }}-v2
+
+      - name: Install Playwright & chromium for §17f admission proofs
+        run: |
+          mkdir -p .ci-pw
+          if [ ! -d ".ci-pw/node_modules/playwright" ]; then
+            npm --prefix .ci-pw init -y >/dev/null 2>&1 || true
+            npm --prefix .ci-pw install --no-audit --no-fund "playwright@${PW_VERSION}" "playwright-core@${PW_VERSION}"
+          fi
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            npx --prefix .ci-pw playwright install-deps chromium
+          fi
+          npx --prefix .ci-pw playwright install chromium
+
       - name: Execute qa/ci/run.sh ${{ matrix.task }}
         env:
+          NODE_PATH: ${{ github.workspace }}/.ci-pw/node_modules
+          PLAYWRIGHT_MODULE: ${{ github.workspace }}/.ci-pw/node_modules/playwright
           CI_INCOMING_DIR: ${{ github.workspace }}/.ci-incoming
           CI_SNAPSHOT: ${{ inputs.snapshot }}
           CI_PLAN: ${{ inputs.plan }}
@@ -293,6 +380,28 @@ jobs:
           CI_RUNNER: ${{ matrix.runner }}
           CI_RUN_ID: ${{ github.run_id }}
         run: bash qa/ci/run.sh "${{ matrix.task }}"
+
+      - name: Prepare §17f proof artifact
+        id: av_proof
+        if: success()
+        run: |
+          for f in "ci-results/${{ matrix.task }}/INDEPENDENT.json" "ci-results/${{ matrix.task }}/ADMISSION.json"; do
+            if [ -f "$f" ]; then
+              digest="$(sha256sum "$f" | awk '{print $1}')"
+              echo "file=$f" >> "$GITHUB_OUTPUT"
+              echo "digest=$digest" >> "$GITHUB_OUTPUT"
+              echo "[ci] §17f proof ready: $f -> av-$digest"
+              break
+            fi
+          done
+
+      - name: Upload §17f proof artifact (av-<sha256>)
+        if: success() && steps.av_proof.outputs.digest != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: av-${{ steps.av_proof.outputs.digest }}
+          path: ${{ steps.av_proof.outputs.file }}
+          retention-days: 7
 
       - name: Upload ci-results (${{ matrix.task }})
         if: always()
