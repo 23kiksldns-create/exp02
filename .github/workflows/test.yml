@@ -201,7 +201,7 @@ jobs:
           key: ${{ runner.os }}-playwright-${{ env.PW_VERSION }}-v2
 
       - name: Install Playwright & browsers (chromium, webkit)
-        if: matrix.task != 'build-media' && matrix.task != 'audio-check' && matrix.task != 'unit-and-rgs' && matrix.task != 'package-release'
+        if: matrix.task != 'build-media' && matrix.task != 'audio-check' && matrix.task != 'unit-and-rgs' && matrix.task != 'package-release' && matrix.task != 'build-intro'
         run: |
           mkdir -p .ci-pw
           if [ ! -d ".ci-pw/node_modules/playwright" ]; then
