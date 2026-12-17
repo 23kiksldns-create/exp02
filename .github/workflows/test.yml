@@ -18,7 +18,7 @@ permissions:
   actions: read
 
 env:
-  PW_VERSION: '1.52.0'
+  PW_VERSION: 'latest'
   MATH_TAG: 'math-2.2.1'
 
 jobs:
@@ -193,7 +193,7 @@ jobs:
             .ci-pw
             ~/.cache/ms-playwright
             ~/Library/Caches/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ env.PW_VERSION }}-v1
+          key: ${{ runner.os }}-playwright-${{ env.PW_VERSION }}-v2
 
       - name: Install Playwright & browsers (chromium, webkit)
         if: matrix.task != 'build-media' && matrix.task != 'audio-check' && matrix.task != 'unit-and-rgs'
